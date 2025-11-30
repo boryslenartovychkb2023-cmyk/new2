@@ -1,0 +1,235 @@
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog
+
+class NobelLaureate:
+    def __init__(self, last_name, country, birth_year, award_year, field):
+        self.last_name = last_name
+        self.country = country
+        self.birth_year = int(birth_year)
+        self.award_year = int(award_year)
+        self.field = field
+
+    def __repr__(self):
+        return f"'{self.last_name}', '{self.country}', {self.birth_year}, {self.award_year}, '{self.field}'"
+
+class NobelApp(tk.Tk):
+    def __init__(self):
+        super().__init__()
+        self.title("База даних Нобелівських лауреатів (Ленартович Борис, КБ-306)")
+        self.geometry("900x500")
+
+        self.laureates = [
+            NobelLaureate("Марія Кюрі", "Польща", 1867, 1903, "Фізика"),
+            NobelLaureate("Альберт Ейнштейн", "Німеччина", 1879, 1921, "Фізика"),
+            NobelLaureate("Ольга Токарчук", "Польща", 1962, 2018, "Література"),
+            NobelLaureate("Іван Франко", "Україна (Австро-Угорщина)", 1856, 1915, "Література (ном.)"),
+            NobelLaureate("Нельсон Мандела", "ПАР", 1918, 1993, "Мир")
+        ]
+
+        self.attributes = ["Прізвище", "Країна", "Рік народження", "Рік вручення", "Галузь"]
+        self.attr_en = ["last_name", "country", "birth_year", "award_year", "field"]
+
+        self.create_main_widgets()
+        self.update_treeview()
+
+    def create_main_widgets(self):
+        button_frame = tk.Frame(self)
+        button_frame.pack(pady=10)
+
+        tk.Button(button_frame, text="Вивести всю БД", command=self.update_treeview).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="Додати елемент", command=self.add_laureate_window).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="Відсортувати БД", command=self.sort_laureate_window).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="Видалити елемент", command=self.delete_laureate_window).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="Пошук елементів", command=self.find_laureate_window).pack(side=tk.LEFT, padx=5)
+
+        self.tree = ttk.Treeview(self, columns=("index",) + tuple(self.attributes), show="headings")
+        self.tree.heading("index", text="№")
+        self.tree.column("index", width=30)
+        
+        for attr in self.attributes:
+            self.tree.heading(attr, text=attr)
+            self.tree.column(attr, width=150)
+
+        self.tree.pack(fill="both", expand=True, padx=10, pady=10)
+
+    def update_treeview(self, data=None):
+        for i in self.tree.get_children():
+            self.tree.delete(i)
+        
+        current_data = data if data is not None else self.laureates
+        for idx, laureate in enumerate(current_data, 1):
+            values = (idx,) + (
+                laureate.last_name,
+                laureate.country,
+                laureate.birth_year,
+                laureate.award_year,
+                laureate.field
+            )
+            self.tree.insert("", "end", values=values)
+
+    def add_laureate_window(self):
+        top = tk.Toplevel(self)
+        top.title("Додати лауреата")
+        
+        entries = {}
+        for i, attr in enumerate(self.attributes):
+            tk.Label(top, text=attr).grid(row=i, column=0, padx=10, pady=5)
+            entry = tk.Entry(top)
+            entry.grid(row=i, column=1, padx=10, pady=5)
+            entries[self.attr_en[i]] = entry
+
+        def save():
+            try:
+                values = {key: entry.get() for key, entry in entries.items()}
+                if not all(values.values()):
+                    messagebox.showerror("Помилка", "Всі поля повинні бути заповнені", parent=top)
+                    return
+                int(values['birth_year'])
+                int(values['award_year'])
+                
+                new_laureate = NobelLaureate(**values)
+                self.laureates.append(new_laureate)
+                self.update_treeview()
+                top.destroy()
+                messagebox.showinfo("Успіх", "Лауреата успішно додано")
+            except ValueError:
+                messagebox.showerror("Помилка", "Рік народження та рік вручення повинні бути числами", parent=top)
+            except Exception as e:
+                messagebox.showerror("Помилка", f"Сталася помилка: {e}", parent=top)
+
+        tk.Button(top, text="Зберегти", command=save).grid(row=len(self.attributes), column=0, columnspan=2, pady=10)
+
+    def sort_laureate_window(self):
+        top = tk.Toplevel(self)
+        top.title("Сортувати БД")
+
+        tk.Label(top, text="Виберіть атрибут для сортування:").pack(pady=5)
+        
+        sort_var = tk.StringVar(value=self.attributes[0])
+        for attr in self.attributes:
+            tk.Radiobutton(top, text=attr, variable=sort_var, value=attr).pack(anchor="w", padx=10)
+
+        def do_sort():
+            try:
+                selected_attr_ua = sort_var.get()
+                selected_attr_en = self.attr_en[self.attributes.index(selected_attr_ua)]
+                
+                self.laureates.sort(key=lambda x: getattr(x, selected_attr_en))
+                
+                self.update_treeview()
+                top.destroy()
+            except Exception as e:
+                messagebox.showerror("Помилка", f"Сталася помилка: {e}", parent=top)
+
+        tk.Button(top, text="Сортувати", command=do_sort).pack(pady=10)
+
+    def delete_laureate_window(self):
+        top = tk.Toplevel(self)
+        top.title("Видалити лауреата")
+
+        tk.Label(top, text="Видалити за індексом (№):").pack(pady=5)
+        index_entry = tk.Entry(top)
+        index_entry.pack(padx=10, fill="x")
+
+        def delete_by_index():
+            try:
+                idx = int(index_entry.get())
+                if 1 <= idx <= len(self.laureates):
+                    self.laureates.pop(idx - 1)
+                    self.update_treeview()
+                    messagebox.showinfo("Успіх", "Елемент видалено", parent=top)
+                    top.destroy()
+                else:
+                    messagebox.showerror("Помилка", "Невірний індекс", parent=top)
+            except ValueError:
+                messagebox.showerror("Помилка", "Індекс повинен бути числом", parent=top)
+
+        tk.Button(top, text="Видалити за індексом", command=delete_by_index).pack(pady=5)
+
+        ttk.Separator(top, orient="horizontal").pack(fill="x", pady=10, padx=10)
+
+        tk.Label(top, text="Видалити за атрибутом:").pack(pady=5)
+        
+        attr_var = tk.StringVar(value=self.attributes[0])
+        attr_menu = ttk.Combobox(top, textvariable=attr_var, values=self.attributes, state="readonly")
+        attr_menu.pack(padx=10, fill="x")
+
+        tk.Label(top, text="Введіть значення:").pack(pady=5)
+        value_entry = tk.Entry(top)
+        value_entry.pack(padx=10, fill="x")
+
+        def delete_by_attribute():
+            try:
+                attr_ua = attr_var.get()
+                attr_en = self.attr_en[self.attributes.index(attr_ua)]
+                value = value_entry.get()
+
+                if not value:
+                    messagebox.showerror("Помилка", "Введіть значення для видалення", parent=top)
+                    return
+
+                if attr_en in ["birth_year", "award_year"]:
+                    value = int(value)
+                
+                initial_count = len(self.laureates)
+                self.laureates = [l for l in self.laureates if getattr(l, attr_en) != value]
+                removed_count = initial_count - len(self.laureates)
+
+                if removed_count > 0:
+                    self.update_treeview()
+                    messagebox.showinfo("Успіх", f"Видалено {removed_count} елемент(ів)", parent=top)
+                    top.destroy()
+                else:
+                    messagebox.showinfo("Результат", "Елементів з таким значенням не знайдено", parent=top)
+            except ValueError:
+                messagebox.showerror("Помилка", "Для числових полів (рік) значення повинно бути числом", parent=top)
+            except Exception as e:
+                messagebox.showerror("Помилка", f"Сталася помилка: {e}", parent=top)
+
+        tk.Button(top, text="Видалити за атрибутом", command=delete_by_attribute).pack(pady=10)
+
+    def find_laureate_window(self):
+        top = tk.Toplevel(self)
+        top.title("Пошук лауреата")
+
+        tk.Label(top, text="Виберіть атрибут для пошуку:").pack(pady=5)
+        
+        attr_var = tk.StringVar(value=self.attributes[0])
+        attr_menu = ttk.Combobox(top, textvariable=attr_var, values=self.attributes, state="readonly")
+        attr_menu.pack(padx=10, fill="x")
+
+        tk.Label(top, text="Введіть значення:").pack(pady=5)
+        value_entry = tk.Entry(top)
+        value_entry.pack(padx=10, fill="x")
+
+        def do_find():
+            try:
+                attr_ua = attr_var.get()
+                attr_en = self.attr_en[self.attributes.index(attr_ua)]
+                value = value_entry.get()
+
+                if not value:
+                    messagebox.showerror("Помилка", "Введіть значення для пошуку", parent=top)
+                    return
+                
+                if attr_en in ["birth_year", "award_year"]:
+                    value = int(value)
+                
+                found_laureates = [l for l in self.laureates if getattr(l, attr_en) == value]
+
+                if found_laureates:
+                    self.update_treeview(found_laureates)
+                    messagebox.showinfo("Успіх", f"Знайдено {len(found_laureates)} елемент(ів). \nНатисніть 'Вивести всю БД', щоб скинути пошук.", parent=top)
+                    top.destroy()
+                else:
+                    messagebox.showinfo("Результат", "Елементів з таким значенням не знайдено", parent=top)
+            except ValueError:
+                messagebox.showerror("Помилка", "Для числових полів (рік) значення повинно бути числом", parent=top)
+            except Exception as e:
+                messagebox.showerror("Помилка", f"Сталася помилка: {e}", parent=top)
+
+        tk.Button(top, text="Знайти", command=do_find).pack(pady=10)
+
+if __name__ == "__main__":
+    app = NobelApp()
+    app.mainloop()
